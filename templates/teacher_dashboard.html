@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Teacher Dashboard - ACME University</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="teacher-page">
+        <div class="teacher-header-bar">
+            <span class="teacher-welcome">Welcome {{ username }}!</span>
+            <h1 class="teacher-title">ACME University</h1>
+            <a href="{{ url_for('logout') }}" class="teacher-signout">Sign out</a>
+        </div>
+
+        <div class="teacher-main-card">
+            <div class="teacher-banner">Your Courses</div>
+
+            <div class="teacher-inner-panel">
+                <table class="student-table" id="teacherCoursesTable">
+                    <thead>
+                        <tr>
+                            <th>Course Name</th>
+                            <th>Teacher</th>
+                            <th>Time</th>
+                            <th>Students Enrolled</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teacherCoursesBody">
+                        
+                    </tbody>
+                </table>
+                <p id="teacherCoursesEmpty" class="teacher-empty" style="display:none;">
+                    You are not teaching any courses yet.
+                </p>
+            </div>
+        </div>
+
+        <div id="teacherMessage" class="dash-message" style="display:none;"></div>
+    </div>
+
+    <script>
+        const teacherCoursesBody = document.getElementById('teacherCoursesBody');
+        const teacherCoursesEmpty = document.getElementById('teacherCoursesEmpty');
+        const teacherMessage = document.getElementById('teacherMessage');
+
+        function showTeacherMessage(text, type = 'info') {
+            teacherMessage.textContent = text;
+            teacherMessage.className = 'dash-message ' + type;
+            teacherMessage.style.display = 'block';
+            setTimeout(() => {
+                teacherMessage.style.display = 'none';
+            }, 4000);
+        }
+
+        async function loadTeacherCourses() {
+            teacherCoursesBody.innerHTML = '';
+            teacherCoursesEmpty.style.display = 'none';
+
+            const res = await fetch('/courses/teaching');
+            if (!res.ok) {
+                teacherCoursesEmpty.textContent = 'Unable to load your courses.';
+                teacherCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            const data = await res.json();
+            if (data.length === 0) {
+                teacherCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            data.forEach(course => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <a class="teacher-link" href="/teacher/course/${course.id}">
+                            ${course.name}
+                        </a>
+                    </td>
+                    <td>${course.teacher}</td>
+                    <td>${course.time}</td>
+                    <td>${course.student_count}/${course.capacity}</td>
+                `;
+                teacherCoursesBody.appendChild(tr);
+            });
+        }
+
+        loadTeacherCourses();
+    </script>
+</body>
+</html>

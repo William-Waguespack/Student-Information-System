@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - ACME University</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-header">
+            <div class="auth-logo">AU</div>
+            <h1 class="auth-title">ACME University</h1>
+            <p class="auth-subtitle">Sign in to your account</p>
+        </div>
+
+        <div id="errorMessage" class="error-message"></div>
+
+        <form method="POST" id="loginForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    placeholder="Enter your username"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter your password"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="auth-button">Sign in</button>
+        </form>
+
+        <div class="auth-link">
+            Don't have an account?
+            <a href="{{ url_for('signup') }}">Sign up</a>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const errorMessage = document.getElementById('errorMessage');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorMessage.classList.remove('show');
+
+            const res = await fetch('/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    username: form.username.value,
+                    password: form.password.value
+                })
+            });
+
+            if (res.status === 200) {
+                window.location.href = '/';
+            } else {
+                const data = await res.json().catch(() => ({}));
+                errorMessage.textContent = data.error || 'Invalid username or password';
+                errorMessage.classList.add('show');
+            }
+        });
+    </script>
+</body>
+</html>

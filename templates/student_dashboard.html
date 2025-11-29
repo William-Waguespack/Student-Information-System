@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Dashboard - ACME University</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="student-page">
+        <div class="student-header-bar">
+            <span class="student-welcome">Welcome {{ username }}!</span>
+            <h1 class="student-title">ACME University</h1>
+            <a href="{{ url_for('logout') }}" class="student-signout">Sign out</a>
+        </div>
+
+        <div class="student-main-card">
+            <div class="student-tabs">
+                <button id="tabYourCourses" class="student-tab active">Your Courses</button>
+                <button id="tabAddCourses" class="student-tab">Add Courses</button>
+            </div>
+
+            <div class="student-inner-panel">
+                
+                <div id="sectionYourCourses">
+                    <table class="student-table" id="yourCoursesTable">
+                        <thead>
+                            <tr>
+                                <th>Course Name</th>
+                                <th>Teacher</th>
+                                <th>Time</th>
+                                <th>Students Enrolled</th>
+                                <th>Remove</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yourCoursesBody">
+                            
+                        </tbody>
+                    </table>
+                    <p id="yourCoursesEmpty" class="student-empty" style="display:none;">
+                        You are not enrolled in any courses yet.
+                    </p>
+                </div>
+
+                
+                <div id="sectionAddCourses" style="display:none;">
+                    <table class="student-table" id="allCoursesTable">
+                        <thead>
+                            <tr>
+                                <th>Course Name</th>
+                                <th>Teacher</th>
+                                <th>Time</th>
+                                <th>Students Enrolled</th>
+                                <th>Add class</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allCoursesBody">
+                            
+                        </tbody>
+                    </table>
+                    <p id="allCoursesEmpty" class="student-empty" style="display:none;">
+                        No courses are available at this time.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div id="studentMessage" class="dash-message" style="display:none;"></div>
+    </div>
+
+    <script>
+        const tabYourCourses = document.getElementById('tabYourCourses');
+        const tabAddCourses = document.getElementById('tabAddCourses');
+        const sectionYourCourses = document.getElementById('sectionYourCourses');
+        const sectionAddCourses = document.getElementById('sectionAddCourses');
+
+        const yourCoursesBody = document.getElementById('yourCoursesBody');
+        const yourCoursesEmpty = document.getElementById('yourCoursesEmpty');
+        const allCoursesBody = document.getElementById('allCoursesBody');
+        const allCoursesEmpty = document.getElementById('allCoursesEmpty');
+
+        const messageBox = document.getElementById('studentMessage');
+
+        function showMessage(text, type = 'info') {
+            messageBox.textContent = text;
+            messageBox.className = 'dash-message ' + type;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 4000);
+        }
+
+        function switchTab(showYourCourses) {
+            if (showYourCourses) {
+                sectionYourCourses.style.display = '';
+                sectionAddCourses.style.display = 'none';
+                tabYourCourses.classList.add('active');
+                tabAddCourses.classList.remove('active');
+            } else {
+                sectionYourCourses.style.display = 'none';
+                sectionAddCourses.style.display = '';
+                tabYourCourses.classList.remove('active');
+                tabAddCourses.classList.add('active');
+            }
+        }
+
+        tabYourCourses.addEventListener('click', () => switchTab(true));
+        tabAddCourses.addEventListener('click', () => switchTab(false));
+
+        async function loadYourCourses() {
+            yourCoursesBody.innerHTML = '';
+            yourCoursesEmpty.style.display = 'none';
+
+            const res = await fetch('/courses/taking');
+            if (!res.ok) {
+                yourCoursesEmpty.textContent = 'Unable to load your courses.';
+                yourCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            const data = await res.json();
+            if (data.length === 0) {
+                yourCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            data.forEach(course => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${course.name}</td>
+                    <td>${course.teacher}</td>
+                    <td>${course.time}</td>
+                    <td>${course.student_count}/${course.capacity}</td>
+                    <td class="remove-course-cell"></td>
+                `;
+                
+                const removeCell = tr.querySelector('.remove-course-cell');
+                const minus = document.createElement('button');
+                minus.className = 'icon-minus';
+                minus.textContent = '–';
+                minus.addEventListener('click', async () => {
+                    const dropRes = await fetch(`/courses/taking/${course.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const body = await dropRes.json().catch(() => ({}));
+                    if (dropRes.ok) {
+                        showMessage(body.message || `Dropped ${course.name}!`, 'success');
+                        loadYourCourses();
+                        loadAllCourses();
+                    } else {
+                        showMessage(body.error || 'Could not drop course.', 'error');
+                    }
+                });
+                removeCell.appendChild(minus);
+                
+                yourCoursesBody.appendChild(tr);
+            });
+        }
+
+        async function loadAllCourses() {
+            allCoursesBody.innerHTML = '';
+            allCoursesEmpty.style.display = 'none';
+
+            
+            const takingRes = await fetch('/courses/taking');
+            const takingData = takingRes.ok ? await takingRes.json() : [];
+            const takingIds = new Set(takingData.map(c => c.id));
+
+            const res = await fetch('/courses');
+            if (!res.ok) {
+                allCoursesEmpty.textContent = 'Unable to load courses.';
+                allCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            const data = await res.json();
+            if (data.length === 0) {
+                allCoursesEmpty.style.display = 'block';
+                return;
+            }
+
+            data.forEach(course => {
+                const tr = document.createElement('tr');
+                const enrolledCount = `${course.student_count}/${course.capacity}`;
+                const isTaking = takingIds.has(course.id);
+                const isFull = course.student_count >= course.capacity;
+
+                tr.innerHTML = `
+                    <td>${course.name}</td>
+                    <td>${course.teacher}</td>
+                    <td>${course.time}</td>
+                    <td>${enrolledCount}</td>
+                    <td class="add-class-cell"></td>
+                `;
+
+                const cell = tr.querySelector('.add-class-cell');
+
+                if (isTaking) {
+                    const minus = document.createElement('button');
+                    minus.className = 'icon-minus';
+                    minus.textContent = '–';
+                    minus.addEventListener('click', async () => {
+                        const dropRes = await fetch(`/courses/taking/${course.id}`, {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' }
+                        });
+                        const body = await dropRes.json().catch(() => ({}));
+                        if (dropRes.ok) {
+                            showMessage(body.message || `Dropped ${course.name}!`, 'success');
+                            loadYourCourses();
+                            loadAllCourses();
+                        } else {
+                            showMessage(body.error || 'Could not drop course.', 'error');
+                        }
+                    });
+                    cell.appendChild(minus);
+                } else if (isFull) {
+                    const fullLabel = document.createElement('span');
+                    fullLabel.className = 'icon-full';
+                    fullLabel.textContent = 'Full';
+                    cell.appendChild(fullLabel);
+                } else {
+                    const plus = document.createElement('button');
+                    plus.className = 'icon-plus';
+                    plus.textContent = '+';
+                    plus.addEventListener('click', async () => {
+                        const enrollRes = await fetch(`/courses/taking/${course.id}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' }
+                        });
+                        const body = await enrollRes.json().catch(() => ({}));
+                        if (enrollRes.ok) {
+                            showMessage(body.message || `Enrolled in ${course.name}!`, 'success');
+                            loadYourCourses();
+                            loadAllCourses();
+                        } else {
+                            showMessage(body.error || 'Could not enroll in course.', 'error');
+                        }
+                    });
+                    cell.appendChild(plus);
+                }
+
+                allCoursesBody.appendChild(tr);
+            });
+        }
+
+        
+        switchTab(true);
+        loadYourCourses();
+        loadAllCourses();
+    </script>
+</body>
+</html>

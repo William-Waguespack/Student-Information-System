@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ course.name }} - ACME University</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="teacher-page">
+        
+        <div class="teacher-header-bar">
+            <span class="teacher-welcome">Welcome {{ username }}!</span>
+            <h1 class="teacher-title">ACME University</h1>
+            <a href="{{ url_for('logout') }}" class="teacher-signout">Sign out</a>
+        </div>
+
+        
+        <div class="teacher-detail-card">
+            <div class="teacher-detail-top">
+                
+                <a href="{{ url_for('dashboard') }}" class="detail-back-arrow">←</a>
+                <h2 class="teacher-detail-course">{{ course.name }}</h2>
+                <div class="detail-spacer"></div>
+            </div>
+
+            <div class="teacher-detail-inner">
+                <table class="student-table detail-table">
+                    <thead>
+                        <tr>
+                            <th>Student Name</th>
+                            <th>Grade</th>
+                            <th>Update</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teacherStudentsBody">
+                        
+                    </tbody>
+                </table>
+                <p id="teacherStudentsEmpty" class="teacher-empty" style="display:none;">
+                    No students are enrolled in this course yet.
+                </p>
+            </div>
+        </div>
+
+        <div id="teacherMessage" class="dash-message" style="display:none;"></div>
+    </div>
+
+    <script>
+        
+        const courseId = Number("{{ course.id }}");
+
+        const teacherStudentsBody = document.getElementById('teacherStudentsBody');
+        const teacherStudentsEmpty = document.getElementById('teacherStudentsEmpty');
+        const teacherMessage = document.getElementById('teacherMessage');
+
+        function showTeacherMessage(text, type = 'info') {
+            teacherMessage.textContent = text;
+            teacherMessage.className = 'dash-message ' + type;
+            teacherMessage.style.display = 'block';
+            setTimeout(() => {
+                teacherMessage.style.display = 'none';
+            }, 4000);
+        }
+
+        async function loadCourseDetails() {
+            teacherStudentsBody.innerHTML = '';
+            teacherStudentsEmpty.style.display = 'none';
+
+            const res = await fetch('/courses/teaching/' + courseId);
+            if (!res.ok) {
+                teacherStudentsEmpty.textContent = 'Unable to load students.';
+                teacherStudentsEmpty.style.display = 'block';
+                return;
+            }
+
+            const data = await res.json();
+            if (data.length === 0) {
+                teacherStudentsEmpty.style.display = 'block';
+                return;
+            }
+
+            data.forEach(student => {
+                const tr = document.createElement('tr');
+                const gradeValue = student.grade === null ? '' : student.grade;
+
+                tr.innerHTML = `
+                    <td>${student.name}</td>
+                    <td>
+                        <input type="number" class="grade-input"
+                               min="0" max="100"
+                               value="${gradeValue}">
+                    </td>
+                    <td>
+                        <button class="grade-save-btn">Save</button>
+                    </td>
+                `;
+
+                const gradeInput = tr.querySelector('.grade-input');
+                const saveBtn = tr.querySelector('.grade-save-btn');
+
+                saveBtn.addEventListener('click', async () => {
+                    const newGrade = gradeInput.value.trim();
+
+                    const url = '/courses/teaching/' + courseId + '/grade/' + student.id;
+
+                    const resp = await fetch(url, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ grade: newGrade })
+                    });
+
+                    const body = await resp.json().catch(() => ({}));
+
+                    if (resp.ok) {
+                        showTeacherMessage(body.message || 'Grade updated.', 'success');
+                    } else {
+                        showTeacherMessage(body.error || 'Could not update grade.', 'error');
+                    }
+                });
+
+                teacherStudentsBody.appendChild(tr);
+            });
+        }
+
+        loadCourseDetails();
+    </script>
+</body>
+</html>
